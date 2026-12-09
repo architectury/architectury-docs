@@ -27,6 +27,11 @@ The command source is a `ClientCommandSourceStack`, which exposes (note the `arc
 - `arch$sendFailure(Component)`
 - `arch$getPlayer()`, `arch$getPosition()`, `arch$getRotation()`, `arch$getLevel()`
 
+:::info[Changed in 23.0]
+`ClientCommandSourceStack` extends the vanilla `SuggestionContext` since Architectury API **23.0**,
+following Minecraft 26.4. It extended `SharedSuggestionProvider` before.
+:::
+
 ## Example
 
 ```java

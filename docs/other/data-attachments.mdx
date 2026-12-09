@@ -1,0 +1,161 @@
+---
+sidebar_position: 2
+title: Data Attachments
+---
+
+# Data Attachments
+
+`dev.architectury.attachment`
+
+:::info[Added in 23.0]
+:::
+
+Data attachments store custom data on entities, block entities, chunks and levels. An attachment
+type describes one piece of data: its default value, whether it is saved, whether it is kept on
+death, and whether it is synced to clients. It mirrors NeoForge's data attachments and Fabric's
+Data Attachment API.
+
+## Registering an attachment type
+
+`AttachmentRegistry` creates an `AttachmentType<T>`. Store it in a `static final` field and make
+sure the class is loaded during mod initialization, from common code.
+
+```java
+public static final AttachmentType<Integer> MANA = AttachmentRegistry.register(
+    Identifier.fromNamespaceAndPath(MOD_ID, "mana"),
+    builder -> builder
+        .initializer(() -> 100)
+        .persistent(Codec.INT)
+        .copyOnDeath()
+        .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly())
+);
+```
+
+For the common cases, `AttachmentRegistry` also has shorter methods:
+
+| Method | Creates |
+|---|---|
+| `register(Identifier, Consumer<AttachmentType.Builder<T>>)` | A type configured by the consumer. |
+| `register(Identifier, AttachmentType.Builder<T>)` | A type from a builder you created yourself. |
+| `register(Identifier)` | A type that is not saved, not synced and has no default value. |
+| `registerDefaulted(Identifier, Supplier<T>)` | A type that is not saved and not synced, with a default value. |
+| `registerPersistent(Identifier, Codec<T>)` | A type that is saved with its holder, with no default value, and not synced. |
+
+```java
+public static final AttachmentType<Integer> PLACED_BLOCKS = AttachmentRegistry.registerDefaulted(
+    Identifier.fromNamespaceAndPath(MOD_ID, "placed_blocks"),
+    () -> 0
+);
+```
+
+Each identifier may only be registered once.
+
+### Builder options
+
+`AttachmentType.Builder<T>` has the following options. Every option returns the builder.
+
+| Option | Effect |
+|---|---|
+| `initializer(Supplier<T>)` | Sets the default value used by `getOrCreate`. The supplier must not return `null`. |
+| `persistent(Codec<T>)` | Saves the value with its holder, using the codec. |
+| `copyOnDeath()` | Keeps the value when a player dies or an entity is converted. Requires `persistent` to be called first; otherwise it throws an `IllegalStateException`. |
+| `syncWith(StreamCodec<? super RegistryFriendlyByteBuf, T>, AttachmentSyncPredicate)` | Sends the value to clients, using the stream codec. The predicate selects which players receive it. |
+
+A type without `persistent` is lost when its holder is unloaded. A type without `syncWith` exists
+only on the side it was set on.
+
+### Choosing who receives a synced value
+
+`AttachmentSyncPredicate` decides, for each player, whether a synced value is sent to them. It
+receives the holder and the player. Three predicates are provided:
+
+| Predicate | Sends the value to |
+|---|---|
+| `AttachmentSyncPredicate.all()` | Every player tracking the holder. |
+| `AttachmentSyncPredicate.targetOnly()` | Only the holder itself, when the holder is a player. |
+| `AttachmentSyncPredicate.allButTarget()` | Every player tracking the holder, except the holder itself. |
+
+A custom predicate is a lambda:
+
+```java
+AttachmentSyncPredicate sameTeam = (target, player) ->
+    target instanceof Entity entity && entity.isAlliedTo(player);
+```
+
+Synced values are sent when they are set on the server, and when a player starts tracking the
+holder.
+
+## Reading and writing values
+
+Every `Entity`, `BlockEntity`, `ChunkAccess` and `Level` can hold attachments. Call the methods
+of the `AttachmentType`, passing the holder:
+
+```java
+int mana = MANA.getOrCreate(player);
+MANA.set(player, mana - 10);
+```
+
+The same methods are available on the holder itself through
+[injected interfaces](./injected-interfaces.mdx), with the `arch$` prefix:
+
+```java
+int mana = player.arch$getAttachedOrCreate(MANA);
+player.arch$setAttached(MANA, mana - 10);
+```
+
+| `AttachmentType` method | Injected method | Description |
+|---|---|---|
+| `get(holder)` | `arch$getAttached(type)` | The attached value, or `null` if nothing is attached. |
+| `getOrCreate(holder)` | `arch$getAttachedOrCreate(type)` | The attached value. If nothing is attached, attaches the default value first and returns it. |
+| `getOrElse(holder, fallback)` | `arch$getAttachedOrElse(type, fallback)` | The attached value, or `fallback` if nothing is attached. The fallback is not attached. |
+| `has(holder)` | `arch$hasAttached(type)` | Whether a value is attached. |
+| `set(holder, value)` | `arch$setAttached(type, value)` | Attaches a value, replacing the previous one. Passing `null` removes it. Returns the previous value. |
+| `remove(holder)` | `arch$removeAttached(type)` | Removes the value. Returns the previous value. |
+| `modify(holder, operator)` | `arch$modifyAttached(type, operator)` | Replaces the value with the result of the operator, which receives the current value or `null`. Returns the previous value. |
+
+`getOrCreate` throws an `IllegalStateException` if nothing is attached and the type has no
+default value. Setting a value on a block entity or a chunk marks it as changed, so the new value
+is saved.
+
+The type also exposes its configuration through `id()`, `isPersistent()`, `isSynced()`,
+`copyOnDeath()` and `initializer()`.
+
+## Example
+
+Count how often each player has joined, keeping the count across deaths and showing it to the
+player:
+
+```java
+public static final AttachmentType<Integer> JOIN_COUNT = AttachmentRegistry.register(
+    Identifier.fromNamespaceAndPath(MOD_ID, "join_count"),
+    builder -> builder
+        .initializer(() -> 0)
+        .persistent(Codec.INT)
+        .copyOnDeath()
+        .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly())
+);
+
+public static void init() {
+    PlayerEvent.PLAYER_JOIN.register(player ->
+        JOIN_COUNT.modify(player, count -> count == null ? 1 : count + 1));
+}
+```
+
+Count the blocks placed in each loaded chunk:
+
+```java
+BlockEvent.PLACE.register((level, pos, state, placer) -> {
+    if (level instanceof ServerLevel) {
+        LevelChunk chunk = level.getChunkAt(pos);
+        chunk.arch$setAttached(PLACED_BLOCKS, chunk.arch$getAttachedOrCreate(PLACED_BLOCKS) + 1);
+    }
+    return EventResult.pass();
+});
+```
+
+:::warning[Replace values instead of changing them]
+Treat attached values as immutable. To change a value, attach a new one with `set` or `modify`.
+Changing a stored object in place does not sync the change. On Fabric, synced values are encoded on
+the network thread, so changing a synced object in place while it is being sent can crash the game;
+on NeoForge the same code does not fail, so test on both loaders.
+:::

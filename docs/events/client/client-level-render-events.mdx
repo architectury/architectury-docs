@@ -8,60 +8,73 @@ title: Client Level Render Events
 `dev.architectury.event.events.client.ClientLevelRenderEvent`
 
 Fires at fixed points of the level render, letting you draw into the world without injecting
-into `LevelRenderer#renderLevel` yourself. All of these are notifications; none of them can be
-cancelled.
+into `LevelRenderer#renderLevel` yourself. `BLOCK_OUTLINE` can be cancelled; every other event is
+a notification.
 
 ## How a frame is put together
 
-Vanilla splits a frame into two phases:
+Vanilla splits a frame into three phases:
 
 1. **Extraction** walks the level and gathers everything that will be drawn into a
-   `LevelRenderState`.
-2. **Drawing** turns that state into draw calls, in a fixed sequence of stages.
+   `LevelRenderState`. Hook it with `END_EXTRACTION`, or with `BLOCK_OUTLINE` for the outline of
+   the targeted block.
+2. **Submission** turns that state into submit nodes, using a `PoseStack` to position them. This
+   is the only phase that still has a pose stack. Add your own geometry in `COLLECT_SUBMITS`.
+3. **Drawing** executes the submit nodes and chunk geometry inside a `RenderPass`. The drawing
+   stages hand you that render pass, not a pose stack.
 
-Gather the data you need in `END_EXTRACTION` and draw it in one of the stages below.
+Gather the data you need during extraction, then submit it or draw it in a later phase.
 
 ## Events
 
 | Event | Listener method | When |
 |---|---|---|
 | `END_EXTRACTION` | `extract(ExtractionContext)` | Every vanilla render state has been extracted, before anything is drawn. |
-| `AFTER_OPAQUE_BLOCKS` | `render(RenderContext)` | Solid and cutout chunk geometry has been drawn. |
-| `COLLECT_SUBMITS` | `collectSubmits(SubmitContext)` | Entities, block entities and particles have added their submit nodes, before any of it is drawn. |
+| `BLOCK_OUTLINE` | `extractBlockOutline(ExtractionContext, BlockHitResult, BlockState)` | The outline of the block the crosshair points at is about to be extracted. Returns `EventResult`. |
+| `COLLECT_SUBMITS` | `collectSubmits(SubmitContext)` | Entities, block entities, particles and gizmos have added their submit nodes, before any of it is drawn. |
+| `AFTER_OPAQUE_BLOCKS` | `render(StageContext)` | Opaque chunk geometry has been drawn, before the solid geometry submitted by entities, block entities and particles. |
 | `AFTER_OPAQUE_FEATURES` | `render(StageContext)` | The solid geometry submitted by entities, block entities and particles has been drawn. |
-| `AFTER_TRANSLUCENT_FEATURES` | `render(StageContext)` | The translucent geometry submitted by entities and block entities has been drawn. |
-| `AFTER_TRANSLUCENT_BLOCKS` | `render(StageContext)` | Translucent chunk geometry has been drawn. |
-| `AFTER_TRANSLUCENT_PARTICLES` | `render(StageContext)` | Translucent particles have been drawn, at the very end of the main pass. |
+| `AFTER_TRANSLUCENT_FEATURES` | `render(TranslucentStageContext)` | The translucent geometry submitted by entities and block entities has been drawn. |
+| `AFTER_TRANSLUCENT_BLOCKS` | `render(TranslucentStageContext)` | Translucent chunk geometry has been drawn, before translucent particles. |
+| `AFTER_TRANSLUCENT_PARTICLES` | `render(StageContext)` | Translucent terrain, features and particles have been drawn, at the end of the main pass. |
 
-The drawing stages fire in the order they are listed. `AFTER_TRANSLUCENT_FEATURES` does not
-include translucent particles, which are drawn much later.
-`AFTER_TRANSLUCENT_PARTICLES` is the last hook in the main pass, before clouds, weather and late
-debug are drawn.
+`AFTER_TRANSLUCENT_FEATURES` does not include translucent particles, which are drawn much later.
+`AFTER_TRANSLUCENT_PARTICLES` is only invoked when improved transparency is disabled.
+
+### Hiding the block outline
+
+Return `EventResult.interruptFalse()` from `BLOCK_OUTLINE` to hide the vanilla outline of the
+targeted block, for example to draw your own in a later phase. Return `EventResult.pass()` to keep
+it.
+
+### Improved transparency
+
+When improved transparency is enabled, `AFTER_TRANSLUCENT_FEATURES` and `AFTER_TRANSLUCENT_BLOCKS`
+are invoked once for each order-independent transparency stage, and `context.oitStage()` returns
+the current `OitStage`. When it is disabled they are invoked once per frame, and `oitStage()`
+returns `null`.
 
 ## Contexts
 
-Each event hands your listener a context object. They form a small hierarchy, so a listener on a
-later stage can reach everything an earlier one could.
+Each event hands your listener a context object. All of them extend `RenderContext`.
 
 | Context | Extends | Accessors |
 |---|---|---|
 | `RenderContext` | - | `levelRenderer()`, `levelRenderState()` |
-| `StageContext` | `RenderContext` | `poseStack()` |
-| `SubmitContext` | `StageContext` | `submitNodeCollector()` |
 | `ExtractionContext` | `RenderContext` | `level()`, `camera()`, `deltaTracker()` |
-
-`AFTER_OPAQUE_BLOCKS` receives the smaller `RenderContext` because neither loader has a pose
-stack in hand at that point. Set up your own `PoseStack` there if you need one.
+| `SubmitContext` | `RenderContext` | `poseStack()`, `submitNodeCollector()` |
+| `StageContext` | `RenderContext` | `renderPass()` |
+| `TranslucentStageContext` | `StageContext` | `oitStage()` (nullable) |
 
 :::note[Submit geometry rather than drawing it]
-In `COLLECT_SUBMITS`, add your geometry to `context.submitNodeCollector()` instead of issuing
-draw calls directly. Doing so lets the game batch and sort your geometry along with everything
+In `COLLECT_SUBMITS`, add your geometry to `context.submitNodeCollector()`, positioned with
+`context.poseStack()`. Doing so lets the game batch and sort your geometry along with everything
 else it is about to draw.
 :::
 
 ## Examples
 
-Prepare per-frame data during extraction, then draw it after translucent blocks:
+Prepare per-frame data during extraction, then submit it for drawing:
 
 ```java
 ClientLevelRenderEvent.END_EXTRACTION.register(context -> {
@@ -70,26 +83,49 @@ ClientLevelRenderEvent.END_EXTRACTION.register(context -> {
     // work out what you want to draw this frame and stash it
 });
 
-ClientLevelRenderEvent.AFTER_TRANSLUCENT_BLOCKS.register(context -> {
-    PoseStack poseStack = context.poseStack();
-    // draw your translucent world geometry here
-});
-```
-
-Submit custom geometry so it is batched with everything else:
-
-```java
 ClientLevelRenderEvent.COLLECT_SUBMITS.register(context -> {
+    PoseStack poseStack = context.poseStack();
     SubmitNodeCollector collector = context.submitNodeCollector();
     // add your nodes to `collector`
 });
 ```
 
+Hide the outline of a block:
+
+```java
+ClientLevelRenderEvent.BLOCK_OUTLINE.register((context, hitResult, state) -> {
+    if (state.is(Blocks.DIAMOND_BLOCK)) {
+        return EventResult.interruptFalse();
+    }
+    return EventResult.pass();
+});
+```
+
+Draw extra translucent terrain-like geometry into the open render pass:
+
+```java
+ClientLevelRenderEvent.AFTER_TRANSLUCENT_BLOCKS.register(context -> {
+    RenderPass renderPass = context.renderPass();
+    // draw your translucent world geometry here
+});
+```
+
+:::info[Changed in 23.0]
+Minecraft 26.4 no longer provides a pose stack during drawing. In Architectury API **23.0**:
+
+- `StageContext` exposes `renderPass()` instead of `poseStack()`. `poseStack()` is now on
+  `SubmitContext`, which extends `RenderContext` directly.
+- `AFTER_OPAQUE_BLOCKS` receives a `StageContext`. The `TerrainStage` listener interface was
+  removed.
+- `AFTER_TRANSLUCENT_FEATURES` and `AFTER_TRANSLUCENT_BLOCKS` use the new `TranslucentStage`
+  listener, which receives a `TranslucentStageContext`.
+- `BLOCK_OUTLINE` was added.
+:::
+
 :::warning[Only the shared stages are exposed]
-Only the positions that **both** NeoForge and Fabric fire at are available here. NeoForge's
-`AfterSky`, `AfterWeather` and `AfterLevel` stages, and Fabric's `START_MAIN`, `BEFORE_GIZMOS`,
-`BEFORE_TRANSLUCENT_TERRAIN` and block outline events, have no counterpart on the other loader
-and are not mirrored. Use the loader's own event for those.
+Only the positions that **both** NeoForge and Fabric fire at are available here. Loader-specific
+stages, such as Fabric's `START_MAIN`, `BEFORE_GIZMOS` and `BEFORE_TRANSLUCENT_TERRAIN`, have no
+counterpart on the other loader and are not mirrored. Use the loader's own event for those.
 :::
 
 :::note

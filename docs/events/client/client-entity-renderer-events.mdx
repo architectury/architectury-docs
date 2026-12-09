@@ -1,0 +1,52 @@
+---
+sidebar_position: 13
+title: Client Entity Renderer Events
+---
+
+# Client Entity Renderer Events
+
+`dev.architectury.event.events.client.ClientEntityRendererEvent`
+
+:::info[Added in 23.0]
+:::
+
+Add render layers to the renderers of living entities, including entities from vanilla and other
+mods.
+
+## Events
+
+| Event | Listener method | Returns |
+|---|---|---|
+| `ADD_LAYERS` | `addLayers(EntityType<? extends LivingEntity>, LivingEntityRenderer<?, ?, ?> renderer, LayerRegistrar registrar, EntityRendererProvider.Context context)` | `void` |
+
+`ADD_LAYERS` is invoked for every living entity renderer each time the entity renderers are
+created, which happens on every resource reload. Check `entityType` to pick the renderers you want
+to extend, then add your layer with `registrar.register(RenderLayer)`. `context` is the context the
+renderer was created with; use it to bake the models your layer needs.
+
+Player and mannequin renderers are reported once per player model type, with
+`EntityTypes.PLAYER` as their entity type.
+
+It mirrors NeoForge's `EntityRenderersEvent.AddLayers` and Fabric's
+`LivingEntityRenderLayerRegistrationCallback`.
+
+## Example
+
+```java
+ClientEntityRendererEvent.ADD_LAYERS.register((entityType, renderer, registrar, context) -> {
+    if (entityType == EntityTypes.PLAYER) {
+        // MyHatLayer is your own RenderLayer subclass, built with `renderer` as its parent
+        registrar.register(new MyHatLayer(renderer, context.getModelSet()));
+    }
+});
+```
+
+:::note
+To register the renderer of your own entity, use
+[`EntityRendererRegistry`](../../registries/client-registries/renderers.mdx) instead, and add your
+layers in that renderer's constructor.
+:::
+
+:::warning[Client-only]
+Register this listener only from client-side code.
+:::

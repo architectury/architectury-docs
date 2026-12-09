@@ -1,0 +1,71 @@
+---
+sidebar_position: 3
+title: Conventional Tags
+---
+
+# Conventional Tags
+
+`dev.architectury.tags.ConventionalTags`
+
+Conventional tags are tags in the shared `c` namespace that Fabric and NeoForge both use, such as
+`c:ingots` or `c:ores/iron`. Mods add their content to these tags so that other mods can recognise
+it without depending on each other. `ConventionalTags` holds a `TagKey` constant for each
+conventional tag, so you can refer to them from common code.
+
+## Tag groups
+
+The constants are grouped by registry in nested classes:
+
+| Class | Tag type | Examples |
+|---|---|---|
+| `ConventionalTags.Items` | `TagKey<Item>` | `INGOTS`, `IRON_INGOTS`, `ORES`, `TOOLS`, `FOODS` |
+| `ConventionalTags.Blocks` | `TagKey<Block>` | `ORES`, `IRON_ORES`, `STORAGE_BLOCKS`, `CHESTS` |
+| `ConventionalTags.Fluids` | `TagKey<Fluid>` | `WATER`, `LAVA`, `MILK`, `HONEY` |
+| `ConventionalTags.EntityTypes` | `TagKey<EntityType<?>>` | `BOSSES`, `MINECARTS`, `BOATS` |
+| `ConventionalTags.Enchantments` | `TagKey<Enchantment>` | `INCREASE_BLOCK_DROPS`, `WEAPON_DAMAGE_ENHANCEMENTS` |
+| `ConventionalTags.Biomes` | `TagKey<Biome>` | `IS_OVERWORLD`, `IS_HOT`, `IS_NETHER`, `IS_END` |
+| `ConventionalTags.Structures` | `TagKey<Structure>` | `HIDDEN_FROM_DISPLAYERS` |
+| `ConventionalTags.Potions` | `TagKey<Potion>` | `HIDDEN_FROM_RECIPE_VIEWERS` |
+
+`ConventionalTags.NAMESPACE` is the `"c"` namespace. Nested tags are named after their path, with
+the parent last: `c:ingots/iron` is `IRON_INGOTS`, and `c:ores/iron` is `IRON_ORES`.
+
+## Checking a tag
+
+Use the constants wherever vanilla accepts a `TagKey`:
+
+```java
+if (stack.is(ConventionalTags.Items.INGOTS)) {
+    // any ingot, from any mod
+}
+
+if (state.is(ConventionalTags.Blocks.ORES)) {
+    // any ore block
+}
+```
+
+## Adding your content to a tag
+
+`ConventionalTags` only names the tags; their contents come from data packs. Add your entries with a
+tag file in the `c` namespace, in your mod's resources:
+
+```json title="common/src/main/resources/data/c/tags/item/ingots/ruby.json"
+{
+  "values": [
+    "mymod:ruby"
+  ]
+}
+```
+
+```json title="common/src/main/resources/data/c/tags/item/ingots.json"
+{
+  "values": [
+    "#c:ingots/ruby"
+  ]
+}
+```
+
+:::note
+The tags only contain entries that some mod or loader has added. Both Fabric API and NeoForge fill
+the conventional tags with vanilla content.
+:::

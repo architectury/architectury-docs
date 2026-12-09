@@ -65,6 +65,10 @@ public static final RegistrySupplier<Item> RUBY = item("ruby", Item::new);
 
 Blocks work the same way, using `Registries.BLOCK` and `BlockBehaviour.Properties.of().setId(key)`.
 
+A `DeferredRegister` can also target a client-only registry from
+`net.minecraft.client.core.registries.ClientRegistries`. Create and register such a register only
+from client-side code; see [Client-only registries](./registrar.mdx#client-only-registries).
+
 There's also an overload taking a full `Identifier` if you need a different namespace:
 `register(Identifier id, Supplier<T> supplier)`.
 

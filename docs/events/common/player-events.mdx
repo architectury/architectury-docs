@@ -8,7 +8,8 @@ title: Player Events
 `dev.architectury.event.events.common.PlayerEvent`
 
 Events about players: joining and leaving, crafting and smelting, picking up and dropping
-items, attacking, opening menus, block breaking speed, and more. Unless noted otherwise these
+items, attacking, opening menus, block breaking speed, sleeping, clicking items onto other items,
+and more. Unless noted otherwise these
 fire on the server.
 
 ## Notification events
@@ -40,6 +41,8 @@ These return an [`EventResult`](../../events/event-results.mdx) so you can cance
 | `ATTACK_ENTITY` | `attack(Player, Level, Entity target, InteractionHand, EntityHitResult)` | `EventResult` - interrupt to cancel the attack. |
 | `FILL_BUCKET` | `fill(Player, Level, ItemStack, HitResult)` | `EventResult` - interrupt to handle/cancel it. |
 | `BREAK_SPEED` | `breakSpeed(Player, BlockState, BlockPos pos, FloatValue speed)` | `EventResult` - interrupt to stop the player breaking the block. |
+| `ALLOW_SLEEPING` | `allowSleeping(ServerPlayer, BlockPos pos)` | `CompoundEventResult<Player.BedSleepingProblem>` - interrupt with a false result to stop the player sleeping. |
+| `ITEM_STACKED_ON_OTHER` | `stackedOnOther(Player, ItemStack carried, ItemStack stackedOn, Slot, ClickAction, SlotAccess carriedSlotAccess)` | `EventResult` - interrupt to take over the click. |
 
 ## Block breaking speed
 
@@ -58,6 +61,67 @@ supplies it with a mixin there.
 PlayerEvent.BREAK_SPEED.register((player, state, pos, speed) -> {
     if (player.getItemBySlot(EquipmentSlot.FEET).is(Items.DIAMOND_BOOTS)) {
         speed.accept(speed.getAsFloat() * 2.0F); // mine twice as fast
+    }
+    return EventResult.pass();
+});
+```
+
+## Sleeping
+
+:::info[Added in 23.0]
+:::
+
+`ALLOW_SLEEPING` runs when a player tries to sleep in a bed and nothing has stopped them yet, from
+`ServerPlayer#startSleepInBed`. `pos` is the position of the bed. To stop the player sleeping,
+return `CompoundEventResult.interruptFalse(problem)` with the `Player.BedSleepingProblem` to show
+them; the problem must not be `null`. Return `CompoundEventResult.pass()` to leave the decision to
+vanilla.
+
+It mirrors NeoForge's `CanPlayerSleepEvent` and Fabric's `EntitySleepEvents.ALLOW_SLEEPING`.
+
+```java
+PlayerEvent.ALLOW_SLEEPING.register((player, pos) -> {
+    if (isCursed(player)) {
+        return CompoundEventResult.interruptFalse(Player.BedSleepingProblem.OTHER_PROBLEM);
+    }
+    return CompoundEventResult.pass();
+});
+```
+
+## Clicking an item onto another item
+
+:::info[Added in 23.0]
+:::
+
+`ITEM_STACKED_ON_OTHER` runs when a player clicks a slot in a container menu, before vanilla gives
+`ItemStack#overrideStackedOnOther` and `ItemStack#overrideOtherStackedOnMe` a chance to handle the
+click. Use it to give an item a custom click behaviour, as the bundle has.
+
+| Parameter | Meaning |
+|---|---|
+| `carried` | The item carried by the cursor. |
+| `stackedOn` | The item in the clicked slot. |
+| `slot` | The clicked slot. |
+| `clickAction` | The mouse button used. |
+| `carriedSlotAccess` | Access to the item carried by the cursor, to replace it. |
+
+The result decides how the click continues:
+
+- `EventResult.interruptFalse()` marks the click as handled and stops the menu from processing it
+  any further.
+- `EventResult.interruptTrue()` skips the item overrides and lets the menu handle the click
+  normally.
+- `EventResult.pass()` leaves the click to vanilla.
+
+It mirrors NeoForge's `ItemStackedOnOtherEvent` and Fabric's `ItemClickBehaviorCallback`. It fires
+on both the logical client and the logical server, as menu clicks are simulated on both.
+
+```java
+PlayerEvent.ITEM_STACKED_ON_OTHER.register((player, carried, stackedOn, slot, clickAction, carriedSlotAccess) -> {
+    if (clickAction == ClickAction.SECONDARY && stackedOn.is(MyItems.POUCH.get()) && !carried.isEmpty()) {
+        // store `carried` in the pouch, then clear the cursor
+        carriedSlotAccess.set(ItemStack.EMPTY);
+        return EventResult.interruptFalse();
     }
     return EventResult.pass();
 });

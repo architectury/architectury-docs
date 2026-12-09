@@ -9,7 +9,7 @@ title: Entity Events
 
 Events about entities: dying, taking damage, spawning, being added to and removed from the
 world, changing equipment, being tracked by players, moving between chunk sections, falling,
-mounting, and being tamed.
+mounting, converting into another entity, and being tamed.
 
 ## Cancellable events
 
@@ -37,6 +37,7 @@ These can't be cancelled - they tell you something happened.
 | `START_TRACKING` | `startTracking(Entity, ServerPlayer)` | A player started tracking an entity. |
 | `STOP_TRACKING` | `stopTracking(Entity, ServerPlayer)` | A player stopped tracking an entity. |
 | `ENTER_SECTION` | `enterSection(Entity, int sectionX, sectionY, sectionZ, int prevX, prevY, prevZ)` | An entity moved into a new chunk section. |
+| `LIVING_CONVERSION` | `convert(LivingEntity entity, LivingEntity converted)` | A living entity converted into another entity. |
 
 :::note
 `LIVING_HURT` lets you **cancel** damage, but you currently cannot change the damage amount.
@@ -48,7 +49,8 @@ be `null`. `ANIMAL_TAME` only fires for vanilla tamable mobs.
 
 `ADD`, `REMOVE`, `MOUNT` and `LIVING_FALL` fire on both the logical client and the logical
 server, so check `level.isClientSide()` if you only want one side. `LIVING_DAMAGE_POST`,
-`EQUIPMENT_CHANGE`, `START_TRACKING` and `STOP_TRACKING` only fire on the server.
+`EQUIPMENT_CHANGE`, `START_TRACKING`, `STOP_TRACKING` and `LIVING_CONVERSION` only fire on the
+server.
 
 ## Damage after the fact
 
@@ -99,6 +101,23 @@ EntityEvent.MOUNT.register((entity, vehicle, mounting) -> {
         return EventResult.interruptFalse(); // creepers may not ride boats
     }
     return EventResult.pass();
+});
+```
+
+## Conversion
+
+:::info[Added in 23.0]
+:::
+
+`LIVING_CONVERSION` fires when a living entity converts into another entity, such as a zombie
+turning into a drowned or a villager struck by lightning turning into a witch, once the new entity
+has been set up. `entity` is the entity being converted, which is discarded once the conversion
+completes; `converted` is the entity it converts into. It mirrors NeoForge's
+`LivingConversionEvent.Post` and Fabric's `ServerLivingEntityEvents.MOB_CONVERSION`.
+
+```java
+EntityEvent.LIVING_CONVERSION.register((entity, converted) -> {
+    // carry your mod's data for `entity` over to `converted`
 });
 ```
 

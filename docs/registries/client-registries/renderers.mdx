@@ -19,7 +19,11 @@ EntityRendererRegistry.register(MyMod.MY_ENTITY, MyEntityRenderer::new);
 ```
 
 The first argument is your entity type supplier (the `RegistrySupplier` you got when registering
-the entity); the second is an `EntityRendererProvider<T>`.
+the entity); the second is an `EntityRendererProvider<T>`. The supplier is resolved when the
+renderer is registered, so this can be called during mod initialization.
+
+To add a render layer to an entity renderer you do not own, use
+[`ClientEntityRendererEvent.ADD_LAYERS`](../../events/client/client-entity-renderer-events.mdx).
 
 ## Model layers
 
@@ -42,5 +46,18 @@ EntityModelLayerRegistry.register(MY_LAYER, MyEntityModel::createBodyLayer);
 Bind a `BlockEntityRenderer` to your block entity type:
 
 ```java
-BlockEntityRendererRegistry.register(MyMod.MY_BLOCK_ENTITY.get(), MyBlockEntityRenderer::new);
+MyMod.MY_BLOCK_ENTITY.listen(type ->
+    BlockEntityRendererRegistry.register(type, MyBlockEntityRenderer::new));
 ```
+
+`register` takes the `BlockEntityType` itself, so the type must already be registered when it is
+called. Calling it from the `RegistrySupplier.listen` callback, as above, registers the renderer as
+soon as the block entity type is available.
+
+:::warning[Register during mod initialization]
+Since Minecraft 26.4, entity renderers, block entity renderers, particle providers and menu screens
+are entries of vanilla client-only registries, which are filled once, after the common registries.
+Call these methods from your client initializer, during mod initialization. On NeoForge, entries
+registered after the client registries have been filled, for example from
+`ClientLifecycleEvent.CLIENT_SETUP`, are ignored and a warning is logged.
+:::

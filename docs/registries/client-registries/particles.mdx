@@ -78,6 +78,9 @@ ParticleProviderRegistry.register(MY_PARTICLE, spriteSet -> new MyParticle.Provi
 | `getSprites()` | The `List<TextureAtlasSprite>` loaded for this particle. |
 
 :::warning[Register early]
-Register particle providers **before** `ClientLifecycleEvent.CLIENT_SETUP`. Providers registered
-later can fail to be applied correctly on NeoForge, and a warning is logged.
+Since Minecraft 26.4, entity renderers, block entity renderers, particle providers and menu screens
+are entries of vanilla client-only registries, which are filled once, after the common registries.
+Call these methods from your client initializer, during mod initialization. On NeoForge, entries
+registered after the client registries have been filled, for example from
+`ClientLifecycleEvent.CLIENT_SETUP`, are ignored and a warning is logged.
 :::

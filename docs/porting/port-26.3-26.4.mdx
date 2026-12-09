@@ -1,0 +1,134 @@
+---
+sidebar_position: 3
+title: Porting from 26.3 to 26.4
+---
+
+# Porting from 26.3 to 26.4
+
+This page is a guide for modders who want to port their mod from Architectury API 22 to 23.
+It covers the breaking changes and new features introduced in Architectury 23 for Minecraft 26.4.
+
+## Dependency versions
+Architectury API 23 for Minecraft 26.4 raises the minimum loader versions.
+- Minecraft `26.4`
+- Fabric Loader `0.20.0`
+- Fabric API `0.169.2`
+- NeoForge `26.4.0.0-beta`
+
+## Additions
+- `AttachmentRegistry`
+    - New class used to register data attachment types, which store custom data on entities, block entities, chunks and levels.
+    - `register(Identifier, Consumer<AttachmentType.Builder<T>>)` to register an attachment type configured by the consumer.
+    - `register(Identifier, AttachmentType.Builder<T>)` to register an attachment type from a builder.
+    - `register(Identifier)` to register an attachment type that is not saved, not synced, and has no default value.
+    - `registerDefaulted(Identifier, Supplier<T>)` to register an attachment type with a default value.
+    - `registerPersistent(Identifier, Codec<T>)` to register an attachment type that is saved with its holder.
+- `AttachmentType<T>`
+    - New interface representing a registered attachment type, with `get`, `getOrCreate`, `getOrElse`, `has`, `set`, `remove` and `modify`.
+- `AttachmentType.Builder<T>`
+    - `initializer(Supplier<T>)` to set the default value.
+    - `persistent(Codec<T>)` to save the value with its holder.
+    - `copyOnDeath()` to keep the value when a player dies or an entity is converted.
+    - `syncWith(StreamCodec<? super RegistryFriendlyByteBuf, T>, AttachmentSyncPredicate)` to sync the value to clients.
+- `AttachmentSyncPredicate`
+    - New interface deciding which players receive a synced value, with `all()`, `targetOnly()` and `allButTarget()`.
+- `InjectedAttachmentHolderExtension`
+    - New injected interface on `Entity`, `BlockEntity`, `ChunkAccess` and `Level`.
+    - `arch$getAttached(AttachmentType<T>)`
+    - `arch$getAttachedOrCreate(AttachmentType<T>)`
+    - `arch$getAttachedOrElse(AttachmentType<T>, T)`
+    - `arch$hasAttached(AttachmentType<?>)`
+    - `arch$setAttached(AttachmentType<T>, T)`
+    - `arch$removeAttached(AttachmentType<T>)`
+    - `arch$modifyAttached(AttachmentType<T>, UnaryOperator<T>)`
+- `ClientEntityRendererEvent`
+    - New interface for entity renderer events.
+    - `ADD_LAYERS` to add render layers to living entity renderers, with `addLayers(EntityType<? extends LivingEntity>, LivingEntityRenderer<?, ?, ?>, LayerRegistrar, EntityRendererProvider.Context)`.
+- `ClientLevelRenderEvent`
+    - `BLOCK_OUTLINE` to hide the outline of the targeted block, with `extractBlockOutline(ExtractionContext, BlockHitResult, BlockState)`.
+    - `TranslucentStage`, a listener receiving a `TranslucentStageContext`.
+    - `TranslucentStageContext`, a `StageContext` with `oitStage()` to get the current order-independent transparency stage.
+- `EntityEvent`
+    - `LIVING_CONVERSION` to react to a living entity converting into another entity, with `convert(LivingEntity, LivingEntity)`.
+- `PlayerEvent`
+    - `ALLOW_SLEEPING` to stop a player from sleeping, with `allowSleeping(ServerPlayer, BlockPos)`.
+    - `ITEM_STACKED_ON_OTHER` to give an item a custom click behaviour in container menus, with `stackedOnOther(Player, ItemStack, ItemStack, Slot, ClickAction, SlotAccess)`.
+- `ArchitecturyFluidAttributes`
+    - `getDrag()`, `getFogType()` and `getFallDistanceMultiplier()`, mapped to the vanilla `Fluid.Properties`.
+- `SimpleArchitecturyFluidAttributes`
+    - `drag(float)`, `fogType(FogType)` and `fallDistanceMultiplier(float)`.
+- `RegistrarManager`
+    - `get(ResourceKey<Registry<T>>)` now accepts the client-only registry keys from `ClientRegistries`.
+        - Client-only registries do not exist on a dedicated server, so only use them from client-side code.
+
+## Breaking Changes
+- `ArchitecturyFlowingFluid`
+    - Since Minecraft 26.4, a fluid is a single `Fluid` whose states hold both the source and the flowing forms.
+        - The class is no longer abstract, and its `ArchitecturyFlowingFluid(ArchitecturyFluidAttributes)` constructor is now public.
+        - Register one `ArchitecturyFlowingFluid` per fluid instead of a `Source` and a `Flowing` fluid.
+    - `getBucket()` now returns `ResourceKey<Item>` instead of `Item`.
+    - `canBeReplacedWith(FluidState, BlockGetter, BlockPos, Fluid, Direction)` -> `canBeReplacedWith(FluidState, BlockGetter, BlockPos, FluidState, Direction)`
+- `ArchitecturyFluidAttributes`
+    - `getFlowingFluid()` -> `getFluid()`
+    - `getSourceFluid()` -> `getFluid()`
+- `SimpleArchitecturyFluidAttributes`
+    - `of(Supplier<? extends Fluid>, Supplier<? extends Fluid>)` -> `of(Supplier<? extends Fluid>)`
+    - `ofSupplier(Supplier<? extends Supplier<? extends Fluid>>, Supplier<? extends Supplier<? extends Fluid>>)` -> `ofSupplier(Supplier<? extends Supplier<? extends Fluid>>)`
+- `ClientLevelRenderEvent`
+    - `AFTER_OPAQUE_BLOCKS` is now an `Event<Stage>` instead of an `Event<TerrainStage>`.
+    - `AFTER_TRANSLUCENT_FEATURES` is now an `Event<TranslucentStage>` instead of an `Event<Stage>`.
+    - `AFTER_TRANSLUCENT_BLOCKS` is now an `Event<TranslucentStage>` instead of an `Event<Stage>`.
+    - `StageContext#poseStack()` -> `StageContext#renderPass()`
+        - Minecraft 26.4 no longer provides a pose stack while drawing. Use `SubmitContext#poseStack()` in `COLLECT_SUBMITS` instead.
+    - `SubmitContext` now extends `RenderContext` instead of `StageContext`.
+- `CommandPerformEvent`
+    - `CommandPerformEvent(ParseResults<CommandSourceStack>, Throwable)` -> `CommandPerformEvent(ParseBox.Result, Throwable)`
+    - `getResults()` now returns `ParseBox.Result` instead of `ParseResults<CommandSourceStack>`.
+    - `setResults(ParseResults<CommandSourceStack>)` -> `setResults(ParseBox.Result)`
+        - Use `ParseBox.Result#commandString()` to get the command text.
+- `ClientCommandRegistrationEvent.ClientCommandSourceStack`
+    - Now extends `SuggestionContext` instead of `SharedSuggestionProvider`.
+
+## Removal
+- `ArchitecturyFlowingFluid`
+    - `Source`
+    - `Flowing`
+        - Use `ArchitecturyFlowingFluid` instead.
+- `ArchitecturyFluidAttributes`
+    - `getDensity(FluidStack, BlockAndLightGetter, BlockPos)`
+    - `getDensity(FluidStack)`
+    - `getDensity()`
+    - `getTemperature(FluidStack, BlockAndLightGetter, BlockPos)`
+    - `getTemperature(FluidStack)`
+    - `getTemperature()`
+    - `getViscosity(FluidStack, BlockAndLightGetter, BlockPos)`
+    - `getViscosity(FluidStack)`
+    - `getViscosity()`
+    - `isLighterThanAir(FluidStack, BlockAndLightGetter, BlockPos)`
+    - `isLighterThanAir(FluidStack)`
+    - `isLighterThanAir()`
+        - Use `getDrag()`, `getFallDistanceMultiplier()` and `getFogType()` instead.
+- `SimpleArchitecturyFluidAttributes`
+    - `density(int)`
+    - `temperature(int)`
+    - `viscosity(int)`
+    - `lighterThanAir(boolean)`
+        - Use `drag(float)`, `fallDistanceMultiplier(float)` and `fogType(FogType)` instead.
+- `FluidStackHooks`
+    - `getTemperature(FluidStack, Level, BlockPos)`
+    - `getTemperature(Fluid, Level, BlockPos)`
+    - `getViscosity(FluidStack, Level, BlockPos)`
+    - `getViscosity(Fluid, Level, BlockPos)`
+- `ClientLevelRenderEvent`
+    - `TerrainStage`
+        - Use `Stage` instead.
+- `ExtendedMenuProvider`
+    - Use `ExtendedMenuDataProvider<D>` instead.
+- `MenuRegistry`
+    - `ofExtended(ExtendedMenuTypeFactory<T>)`
+        - Use `ofExtended(ExtendedMenuDataFactory<T, D>, StreamCodec)` instead.
+    - `openExtendedMenu(ServerPlayer, MenuProvider, Consumer<FriendlyByteBuf>)`
+    - `openExtendedMenu(ServerPlayer, ExtendedMenuProvider)`
+        - Use `openExtendedMenu(ServerPlayer, ExtendedMenuDataProvider)` instead.
+    - `ExtendedMenuTypeFactory<T>`
+        - Use `ExtendedMenuDataFactory<T, D>` instead.

@@ -49,12 +49,23 @@ failure.
 
 The event object exposes:
 
-- `getResults()` / `setResults(ParseResults<CommandSourceStack>)`
+- `getResults()` / `setResults(ParseBox.Result)`
 - `getThrowable()` / `setThrowable(Throwable)`
+
+`ParseBox.Result` is the parsed command of Minecraft 26.4. `commandString()` returns the command
+text as it was issued.
 
 ```java
 CommandPerformEvent.EVENT.register(event -> {
-    // inspect event.getResults(); optionally event.setThrowable(...) to fail it
+    if (event.getResults().commandString().startsWith("help")) {
+        return EventResult.interruptFalse(); // fail the command
+    }
     return EventResult.pass();
 });
 ```
+
+:::info[Changed in 23.0]
+The parsed results are a `ParseBox.Result` since Architectury API **23.0**, following Minecraft 26.4.
+They were a Brigadier `ParseResults<CommandSourceStack>` before; read the command text with
+`commandString()` instead of `getReader().getString()`.
+:::

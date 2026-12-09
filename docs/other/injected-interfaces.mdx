@@ -88,6 +88,29 @@ if (stack.getItem() instanceof BucketItem bucket) {
 
 This applies to vanilla buckets and to [custom fluid buckets](../fluids/fluid-base-classes.mdx).
 
+## Data attachments
+
+:::info[Added in 23.0]
+:::
+
+`Entity`, `BlockEntity`, `ChunkAccess` and `Level` implement `InjectedAttachmentHolderExtension`,
+which reads and writes [data attachments](./data-attachments.mdx) on the instance. Each method is a
+shortcut for the matching method of the `AttachmentType`.
+
+| Method | Returns |
+|---|---|
+| `arch$getAttached(AttachmentType<T>)` | `T` - the attached value, or `null`. |
+| `arch$getAttachedOrCreate(AttachmentType<T>)` | `T` - the attached value, attaching the default value first if needed. |
+| `arch$getAttachedOrElse(AttachmentType<T>, T fallback)` | `T` - the attached value, or `fallback`. |
+| `arch$hasAttached(AttachmentType<?>)` | `boolean` - whether a value is attached. |
+| `arch$setAttached(AttachmentType<T>, T value)` | `T` - the previous value. Passing `null` removes the value. |
+| `arch$removeAttached(AttachmentType<T>)` | `T` - the removed value. |
+| `arch$modifyAttached(AttachmentType<T>, UnaryOperator<T>)` | `T` - the previous value. |
+
+```java
+int mana = player.arch$getAttachedOrCreate(MyAttachments.MANA);
+```
+
 ## Reference
 
 | Method | Available on | Returns |
@@ -96,3 +119,4 @@ This applies to vanilla buckets and to [custom fluid buckets](../fluids/fluid-ba
 | `arch$holder()` | `Item`, `Block`, `Fluid`, `EntityType` | `Holder<T>` |
 | `arch$tab(...)` | `Item.Properties` | `Item.Properties` |
 | `arch$getFluid()` | `BucketItem`, `LiquidBlock` | `Fluid` / `FlowingFluid` |
+| `arch$getAttached(...)`, `arch$getAttachedOrCreate(...)`, `arch$getAttachedOrElse(...)`, `arch$hasAttached(...)`, `arch$setAttached(...)`, `arch$removeAttached(...)`, `arch$modifyAttached(...)` | `Entity`, `BlockEntity`, `ChunkAccess`, `Level` | see [Data attachments](#data-attachments) |

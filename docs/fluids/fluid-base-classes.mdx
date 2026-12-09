@@ -9,29 +9,29 @@ The classes in `dev.architectury.core.fluid` (plus the matching block and item) 
 extend or instantiate to build a custom fluid from common code. [Creating a Custom
 Fluid](./custom-fluids.mdx) is the step-by-step guide; this page is the reference for each class.
 
-A fluid is described once by an `ArchitecturyFluidAttributes`, then four registered objects share
-it: a source fluid, a flowing fluid, a liquid block, and a bucket item.
+A fluid is described once by an `ArchitecturyFluidAttributes`, then three registered objects share
+it: the fluid, a liquid block, and a bucket item.
 
 ## `SimpleArchitecturyFluidAttributes`
 
-The builder you use to describe a fluid. Create it from the flowing and source fluids, then chain
+The builder you use to describe a fluid. Create it from the fluid, then chain
 setters; the result is an `ArchitecturyFluidAttributes` you pass to everything else.
 
 ### Factory methods
 
 | Method | Use |
 |---|---|
-| `of(Supplier<? extends Fluid> flowing, Supplier<? extends Fluid> source)` | Pass suppliers that return the fluids. |
-| `ofSupplier(Supplier<? extends Supplier<? extends Fluid>> flowing, Supplier<? extends Supplier<? extends Fluid>> source)` | Pass suppliers **of** your `RegistrySupplier` fields - convenient when the fluids are registered in the same class. |
+| `of(Supplier<? extends Fluid> fluid)` | Pass a supplier that returns the fluid. |
+| `ofSupplier(Supplier<? extends Supplier<? extends Fluid>> fluid)` | Pass a supplier **of** your `RegistrySupplier` field - convenient when the fluid is registered in the same class. |
 
 ```java
 public static final ArchitecturyFluidAttributes OIL_ATTRIBUTES =
-    SimpleArchitecturyFluidAttributes.ofSupplier(() -> OIL_FLOWING, () -> OIL_STILL)
+    SimpleArchitecturyFluidAttributes.ofSupplier(() -> OIL)
         .blockSupplier(() -> OIL_BLOCK)
         .bucketItem(() -> Optional.of(OIL_BUCKET.get()))
         .sourceTexture(Identifier.fromNamespaceAndPath(MOD_ID, "block/oil_still"))
         .flowingTexture(Identifier.fromNamespaceAndPath(MOD_ID, "block/oil_flow"))
-        .viscosity(2000)
+        .tickDelay(20)
         .convertToSource(false);
 ```
 
@@ -46,15 +46,14 @@ Every setter returns the builder, so they chain. Defaults are what you get if yo
 | `dropOff(int)` | `int` | `1` | How much the fluid level drops per block as it spreads. |
 | `tickDelay(int)` | `int` | `5` | Ticks between flow updates; higher values slow the spread. |
 | `explosionResistance(float)` | `float` | `100.0` | Blast resistance of the fluid. |
+| `drag(float)` | `float` | `1.0` | Drag applied to entities moving through the fluid. Lower values slow entities down more; `1.0` applies no drag. |
+| `fallDistanceMultiplier(float)` | `float` | `1.0` | Multiplier applied to the fall distance of entities inside the fluid. `0.0` resets it as water does, `0.5` halves it as lava does, `1.0` leaves it unchanged. |
+| `fogType(FogType)` | `FogType` | `NONE` | Fog rendered while the camera is inside the fluid. |
 | `sourceTexture(Identifier)` | `Identifier` | - | Still texture. |
 | `flowingTexture(Identifier)` | `Identifier` | - | Flowing texture. |
 | `overlayTexture(Identifier)` | `Identifier` | none | Overlay shown against glass/when submerged. |
 | `color(int)` | `int` (ARGB) | `0xffffff` | Tint applied to the textures. |
 | `luminosity(int)` | `int` (0–15) | `0` | Light level the fluid emits. |
-| `density(int)` | `int` | `1000` | Fluid density. |
-| `temperature(int)` | `int` | `300` | Fluid temperature. |
-| `viscosity(int)` | `int` | `1000` | Resistance to flow; higher values flow more slowly. |
-| `lighterThanAir(boolean)` | `boolean` | `false` | If `true`, the fluid rises rather than falls. |
 | `rarity(Rarity)` | `Rarity` | `COMMON` | Rarity of the bucket item. |
 | `fillSound(SoundEvent)` | `SoundEvent` | `BUCKET_FILL` | Sound when filling a bucket. |
 | `emptySound(SoundEvent)` | `SoundEvent` | `BUCKET_EMPTY` | Sound when emptying a bucket. |
@@ -83,24 +82,31 @@ the fluids, block, and bucket. You normally only build it, but it also exposes r
 you need to inspect a fluid's settings later (for example, to drive your own fluid rendering or
 tooltips): `getName()`, `getColor()`, `getLuminosity(...)`, `getSourceTexture(...)`,
 `getFlowingTexture(...)`, `getBucketItem()`, `getBlock()`, and the rest mirror the setters above.
+`getFluid()` returns the fluid the attributes were created with.
+
+:::info[Removed in 23.0]
+The `density`, `temperature`, `viscosity` and `lighterThanAir` settings, and their getters on
+`ArchitecturyFluidAttributes`, were removed in Architectury API **23.0**. Use `drag`,
+`fallDistanceMultiplier` and `fogType`, which map to the vanilla `Fluid.Properties` of Minecraft
+26.4. `getFlowingFluid()` and `getSourceFluid()` were replaced by `getFluid()`.
+:::
 
 ## `ArchitecturyFlowingFluid`
 
-The fluid itself. Register one of each nested type in `Registries.FLUID`, both taking the shared
-attributes:
-
-| Class | Role |
-|---|---|
-| `ArchitecturyFlowingFluid.Source` | The still/source fluid. |
-| `ArchitecturyFlowingFluid.Flowing` | The flowing fluid. |
+The fluid itself. Register one instance in `Registries.FLUID`, taking the shared attributes:
 
 ```java
-public static final RegistrySupplier<ArchitecturyFlowingFluid.Source> OIL_STILL =
-    FLUIDS.register("oil", () -> new ArchitecturyFlowingFluid.Source(OIL_ATTRIBUTES));
-
-public static final RegistrySupplier<ArchitecturyFlowingFluid.Flowing> OIL_FLOWING =
-    FLUIDS.register("flowing_oil", () -> new ArchitecturyFlowingFluid.Flowing(OIL_ATTRIBUTES));
+ArchitecturyFlowingFluid(ArchitecturyFluidAttributes attributes)
 ```
+
+```java
+public static final RegistrySupplier<ArchitecturyFlowingFluid> OIL =
+    FLUIDS.register("oil", () -> new ArchitecturyFlowingFluid(OIL_ATTRIBUTES));
+```
+
+Since Minecraft 26.4 the source and flowing forms are states of this single fluid, selected by the
+vanilla `FlowingFluid.SOURCE` and `FlowingFluid.LEVEL` properties. The class is no longer abstract,
+and the nested `Source` and `Flowing` classes were removed in Architectury API **23.0**.
 
 ## `ArchitecturyLiquidBlock`
 
@@ -114,7 +120,7 @@ ArchitecturyLiquidBlock(Supplier<? extends FlowingFluid> fluid, BlockBehaviour.P
 public static final RegistrySupplier<LiquidBlock> OIL_BLOCK = BLOCKS.register("oil", () -> {
     ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK,
         Identifier.fromNamespaceAndPath(MOD_ID, "oil"));
-    return new ArchitecturyLiquidBlock(OIL_STILL, BlockBehaviour.Properties.of().liquid().setId(key));
+    return new ArchitecturyLiquidBlock(OIL, BlockBehaviour.Properties.of().liquid().setId(key));
 });
 ```
 
@@ -131,7 +137,7 @@ ArchitecturyBucketItem(Supplier<? extends Fluid> fluid, Item.Properties properti
 public static final RegistrySupplier<Item> OIL_BUCKET = ITEMS.register("oil_bucket", () -> {
     ResourceKey<Item> key = ResourceKey.create(Registries.ITEM,
         Identifier.fromNamespaceAndPath(MOD_ID, "oil_bucket"));
-    return new ArchitecturyBucketItem(OIL_STILL,
+    return new ArchitecturyBucketItem(OIL,
         new Item.Properties().craftRemainder(Items.BUCKET).setId(key));
 });
 ```
@@ -144,5 +150,5 @@ The `setId(...)` on the block and bucket `Properties` is required for every item
 registration - see [DeferredRegister](../registries/common-registries/deferred-register.mdx).
 :::
 
-The block, bucket, and fluids behave identically on Fabric and NeoForge - you write and register
+The block, bucket, and fluid behave identically on Fabric and NeoForge - you write and register
 them once, exactly as above.

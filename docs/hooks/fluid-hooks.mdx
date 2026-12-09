@@ -12,24 +12,26 @@ are also reachable through [`FluidStack`](../fluids/fluid-stack.mdx) directly.
 
 `dev.architectury.hooks.fluid.FluidStackHooks`
 
-Naming, serialization, and physical properties of fluids.
+Naming, serialization, and light level of fluids.
 
 | Method | Description |
 |---|---|
 | `getName(FluidStack)` / `getTranslationKey(FluidStack)` | Display name / translation key. |
 | `bucketAmount()` | The amount representing one bucket (1000 on NeoForge, 81000 on Fabric). |
 | `read(...)` / `write(...)` | Read/write a `FluidStack` to a buffer or NBT tag. |
-| `getLuminosity(fluid, level, pos)` | Light level, 0–15. |
-| `getTemperature(fluid, level, pos)` | Temperature in kelvin (300 ≈ room temperature). |
-| `getViscosity(fluid, level, pos)` | Viscosity (1000 for water); lower flows faster. |
+| `getLuminosity(stack, level, pos)` | Light level, 0–15. |
 
-The property getters accept either a `FluidStack` or a `Fluid`, and the `level`/`pos` may be
-`null`.
+The `level` and `pos` passed to `getLuminosity` may be `null`.
 
 ```java
 int light = FluidStackHooks.getLuminosity(stack, level, pos);
-int temp = FluidStackHooks.getTemperature(Fluids.LAVA, null, null);
 ```
+
+:::info[Removed in 23.0]
+`getTemperature(...)` and `getViscosity(...)` were removed in Architectury API **23.0**, along with
+the matching fluid attributes. Minecraft 26.4 describes fluid physics through `Fluid.Properties`
+(`drag`, `fallDistanceMultiplier`, `fogType`) instead.
+:::
 
 ## FluidBucketHooks
 

@@ -13,8 +13,12 @@ client. This is the client half of [Menus](../common-registries/menus.mdx).
 ## Registering a screen
 
 ```java
-MenuScreenRegistry.registerScreenFactory(MyMod.MY_MENU.get(), MyScreen::new);
+MyMod.MY_MENU.listen(type -> MenuScreenRegistry.registerScreenFactory(type, MyScreen::new));
 ```
+
+`registerScreenFactory` takes the `MenuType` itself, so the type must already be registered when it
+is called. Calling it from the `RegistrySupplier.listen` callback, as above, registers the screen as
+soon as the menu type is available.
 
 The factory is a `ScreenFactory<H, S>` - given the menu, the player `Inventory`, and a title
 `Component`, it returns your screen:
@@ -31,4 +35,12 @@ public class MyScreen extends AbstractContainerScreen<MyMenu> {
 :::warning[Client-only]
 Call this from client-side code only - your `MenuType` is registered in common code, but its
 screen belongs on the client.
+:::
+
+:::warning[Register during mod initialization]
+Since Minecraft 26.4, entity renderers, block entity renderers, particle providers and menu screens
+are entries of vanilla client-only registries, which are filled once, after the common registries.
+Call these methods from your client initializer, during mod initialization. On NeoForge, entries
+registered after the client registries have been filled, for example from
+`ClientLifecycleEvent.CLIENT_SETUP`, are ignored and a warning is logged.
 :::

@@ -71,3 +71,28 @@ public static final RegistrySupplier<MySpell> FIREBALL =
 
 `syncToClients()` is the built-in builder option; it makes the registry's ids synchronize to
 connected clients, which is important if clients need to agree on the raw ids.
+
+## Client-only registries
+
+:::info[Added in 23.0]
+:::
+
+Minecraft 26.4 keeps several client-side registries, such as entity renderers, block entity
+renderers, particle providers and menu screens, under the keys in
+`net.minecraft.client.core.registries.ClientRegistries`. A `RegistrarManager` can return a
+`Registrar` for these keys, and a [`DeferredRegister`](./deferred-register.mdx) can be created for
+them, in the same way as for a common registry:
+
+```java
+// Client-side code only
+Registrar<DebugScreenEntry> debugEntries =
+    RegistrarManager.get(MyMod.MOD_ID).get(ClientRegistries.DEBUG_SCREEN_ENTRY);
+```
+
+Client-only registries do not exist on a dedicated server. Getting a `Registrar` for one there
+throws an `IllegalStateException`, so create and use it only from client-side code.
+
+:::note
+For entity renderers, block entity renderers, particle providers and menu screens, the dedicated
+[client registries](../client-registries/renderers.mdx) remain the simplest way to register.
+:::
