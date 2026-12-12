@@ -27,8 +27,8 @@ These can't be cancelled - they tell you something happened.
 | `SMELT_ITEM` | `smelt(Player, ItemStack smelted)` | A player took a smelted item out of the output slot. |
 | `PICKUP_ITEM_POST` | `pickup(Player, ItemEntity, ItemStack)` | A player picked up an item. |
 | `CHANGE_DIMENSION` | `change(ServerPlayer, ResourceKey<Level> oldLevel, ResourceKey<Level> newLevel)` | A player changed dimension. |
-| `OPEN_MENU` | `open(Player, AbstractContainerMenu)` | A player opened a container menu. |
-| `CLOSE_MENU` | `close(Player, AbstractContainerMenu)` | A player closed a container menu. |
+| `OPEN_MENU` | `open(ServerPlayer, AbstractContainerMenu)` | A player opened a container menu. |
+| `CLOSE_MENU` | `close(ServerPlayer, AbstractContainerMenu)` | A player closed a container menu. |
 
 ## Cancellable events
 

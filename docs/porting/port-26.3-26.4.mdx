@@ -13,7 +13,7 @@ Architectury API 23 for Minecraft 26.4 raises the minimum loader versions.
 - Minecraft `26.4`
 - Fabric Loader `0.20.0`
 - Fabric API `0.169.2`
-- NeoForge `26.4.0.0-beta`
+- NeoForge `26.4.0.16-beta`
 
 ## Additions
 - `AttachmentRegistry`
@@ -88,6 +88,10 @@ Architectury API 23 for Minecraft 26.4 raises the minimum loader versions.
         - Use `ParseBox.Result#commandString()` to get the command text.
 - `ClientCommandRegistrationEvent.ClientCommandSourceStack`
     - Now extends `SuggestionContext` instead of `SharedSuggestionProvider`.
+- `PlayerEvent.OpenMenu`
+    - `open(Player, AbstractContainerMenu)` -> `open(ServerPlayer, AbstractContainerMenu)`
+- `PlayerEvent.CloseMenu`
+    - `close(Player, AbstractContainerMenu)` -> `close(ServerPlayer, AbstractContainerMenu)`
 
 ## Removal
 - `ArchitecturyFlowingFluid`
