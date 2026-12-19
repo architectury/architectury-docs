@@ -49,6 +49,7 @@ failure.
 
 The event object exposes:
 
+- `getSender()`, the `CommandSourceStack` the command is executed as
 - `getResults()` / `setResults(ParseBox.Result)`
 - `getThrowable()` / `setThrowable(Throwable)`
 
@@ -57,12 +58,16 @@ text as it was issued.
 
 ```java
 CommandPerformEvent.EVENT.register(event -> {
-    if (event.getResults().commandString().startsWith("help")) {
-        return EventResult.interruptFalse(); // fail the command
+    if (event.getSender().getPlayer() != null && event.getResults().commandString().startsWith("help")) {
+        return EventResult.interruptFalse(); // fail the command when a player runs it
     }
     return EventResult.pass();
 });
 ```
+
+:::info[Added in 23.2]
+`getSender()` was added in Architectury API **23.2**.
+:::
 
 :::info[Changed in 23.0]
 The parsed results are a `ParseBox.Result` since Architectury API **23.0**, following Minecraft 26.4.

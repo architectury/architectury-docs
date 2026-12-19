@@ -10,10 +10,10 @@ It covers the breaking changes and new features introduced in Architectury 23 fo
 
 ## Dependency versions
 Architectury API 23 for Minecraft 26.4 raises the minimum loader versions.
-- Minecraft `26.4`
+- Minecraft `26.4.1`
 - Fabric Loader `0.20.0`
-- Fabric API `0.169.2`
-- NeoForge `26.4.0.16-beta`
+- Fabric API `0.169.3`
+- NeoForge `26.4.1.0-beta`
 
 ## Additions
 - `AttachmentRegistry`
@@ -60,6 +60,8 @@ Architectury API 23 for Minecraft 26.4 raises the minimum loader versions.
 - `RegistrarManager`
     - `get(ResourceKey<Registry<T>>)` now accepts the client-only registry keys from `ClientRegistries`.
         - Client-only registries do not exist on a dedicated server, so only use them from client-side code.
+- `CommandPerformEvent`
+    - `getSender()` to get the `CommandSourceStack` the command is executed as.
 
 ## Breaking Changes
 - `ArchitecturyFlowingFluid`
@@ -82,7 +84,7 @@ Architectury API 23 for Minecraft 26.4 raises the minimum loader versions.
         - Minecraft 26.4 no longer provides a pose stack while drawing. Use `SubmitContext#poseStack()` in `COLLECT_SUBMITS` instead.
     - `SubmitContext` now extends `RenderContext` instead of `StageContext`.
 - `CommandPerformEvent`
-    - `CommandPerformEvent(ParseResults<CommandSourceStack>, Throwable)` -> `CommandPerformEvent(ParseBox.Result, Throwable)`
+    - `CommandPerformEvent(ParseResults<CommandSourceStack>, Throwable)` -> `CommandPerformEvent(CommandSourceStack, ParseBox.Result, Throwable)`
     - `getResults()` now returns `ParseBox.Result` instead of `ParseResults<CommandSourceStack>`.
     - `setResults(ParseResults<CommandSourceStack>)` -> `setResults(ParseBox.Result)`
         - Use `ParseBox.Result#commandString()` to get the command text.
